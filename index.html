@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Salary Planner Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        body {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientMove 15s ease infinite;
+            min-height: 100vh;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-item { animation: fadeIn 0.6s ease-out forwards; }
+        
+        /* Print Specific Fix */
+        @media print {
+            body { background: none; }
+            .glass-card { box-shadow: none; border: 1px solid #ccc; width: 100%; }
+            .no-print { display: none; }
+            /* Ensure buttons appear if desired, otherwise comment out */
+            .print-visible { display: grid !important; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex items-center justify-center min-h-screen">
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 space-y-2"></div>
+
+    <div class="max-w-4xl w-full glass-card rounded-3xl shadow-2xl overflow-hidden animate-item">
+        <header class="bg-indigo-900/90 text-white p-8">
+            <h1 class="text-3xl font-extrabold flex items-center gap-3">💰 Smart Salary Planner Pro</h1>
+            <p class="mt-2 text-indigo-100">Apne paise ko samajhdaari se manage karo aur apne future ko secure banao.</p>
+        </header>
+
+        <div class="p-6 md:p-10">
+            <div class="grid md:grid-cols-2 gap-6 mb-10">
+                <div class="bg-white/50 p-5 rounded-2xl border border-white/50 shadow-inner">
+                    <label class="block text-sm font-bold text-gray-800 mb-2">Total Monthly Income (₹)</label>
+                    <input type="number" id="income" placeholder="Enter your income..." class="w-full p-4 text-xl font-bold bg-white/50 border-2 border-indigo-200 rounded-xl focus:ring-4 focus:ring-indigo-100 outline-none transition-all" oninput="calculate()">
+                </div>
+                <div class="bg-indigo-600 p-5 rounded-2xl shadow-lg flex flex-col justify-center">
+                    <p class="text-sm font-semibold text-indigo-100">Total Allocated</p>
+                    <h2 id="totalAllocated" class="text-4xl font-black text-white">₹0.00</h2>
+                </div>
+            </div>
+
+            <div id="categoryContainer" class="space-y-6"></div>
+
+            <div class="mt-10 grid grid-cols-2 md:grid-cols-4 gap-4 print-visible">
+                <button onclick="calculate()" class="bg-indigo-600 text-white p-4 rounded-xl font-bold hover:bg-indigo-700 shadow-lg transition-all active:scale-95 text-sm">📊 Calculate</button>
+                <button onclick="resetApp()" class="bg-white/80 text-gray-700 p-4 rounded-xl font-bold hover:bg-white transition-all active:scale-95 text-sm">🔄 Reset</button>
+                <button onclick="savePlan()" class="bg-emerald-600 text-white p-4 rounded-xl font-bold hover:bg-emerald-700 shadow-lg transition-all active:scale-95 text-sm">💾 Save</button>
+                <button onclick="loadPlan()" class="bg-amber-600 text-white p-4 rounded-xl font-bold hover:bg-amber-700 shadow-lg transition-all active:scale-95 text-sm">📂 Load</button>
+                <button onclick="clearAllData()" class="bg-red-500 text-white p-4 rounded-xl font-bold hover:bg-red-600 shadow-lg transition-all active:scale-95 text-sm">🗑️ Clear Data</button>
+                <button onclick="window.print()" class="bg-blue-600 text-white p-4 rounded-xl font-bold hover:bg-blue-700 shadow-lg transition-all active:scale-95 text-sm">🖨️ Print</button>
+                <button onclick="sharePlan()" class="bg-purple-600 text-white p-4 rounded-xl font-bold hover:bg-purple-700 shadow-lg transition-all active:scale-95 text-sm">📤 Share</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const categories = [
+            { name: "🍽️ Essentials", percent: 50, desc: "Khana, travel, rent, daily needs. Ye basic living ke liye hota hai." },
+            { name: "💰 Savings", percent: 10, desc: "Emergency fund aur security." },
+            { name: "📚 Education", percent: 15, desc: "Skills aur learning me invest." },
+            { name: "📈 Investment", percent: 10, desc: "Future goals aur SIPs." },
+            { name: "❤️ Family/Charity", percent: 5, desc: "Social aur family support." },
+            { name: "🎉 Self-Care", percent: 10, desc: "Outings aur personal happiness." }
+        ];
+
+        function showToast(message, type = 'bg-gray-800') {
+            const toast = document.createElement('div');
+            toast.className = `${type} text-white px-6 py-3 rounded-xl shadow-lg animate-item`;
+            toast.innerText = message;
+            document.getElementById('toastContainer').appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function calculate() {
+            const income = parseFloat(document.getElementById('income').value) || 0;
+            const container = document.getElementById('categoryContainer');
+            container.innerHTML = '';
+            let total = 0;
+
+            categories.forEach((cat, index) => {
+                const amount = (income * cat.percent) / 100;
+                total += amount;
+                container.innerHTML += `
+                    <div class="animate-item bg-white/70 p-5 rounded-2xl shadow-sm border border-white/50">
+                        <div class="flex justify-between items-start mb-3">
+                            <h3 class="font-bold text-gray-800 text-lg flex items-center gap-2">${cat.name}</h3>
+                            <span class="font-black text-xl text-blue-600">₹${amount.toFixed(2)}</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 mb-3 overflow-hidden">
+                            <div class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: ${cat.percent}%"></div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <p class="text-sm text-gray-600">${cat.desc}</p>
+                            <span class="text-xs font-bold bg-blue-500 text-white px-3 py-1 rounded-full">${cat.percent}%</span>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('totalAllocated').innerText = `₹${total.toFixed(2)}`;
+        }
+
+        function savePlan() {
+            const income = document.getElementById('income').value;
+            localStorage.setItem('salaryPlan', JSON.stringify({ income }));
+            showToast('✅ Plan saved successfully!', 'bg-emerald-600');
+        }
+
+        function loadPlan() {
+            const saved = localStorage.getItem('salaryPlan');
+            if (saved) {
+                const data = JSON.parse(saved);
+                document.getElementById('income').value = data.income;
+                calculate();
+                showToast('📂 Plan loaded successfully!', 'bg-amber-600');
+            } else {
+                showToast('⚠️ No saved plan found.', 'bg-red-500');
+            }
+        }
+
+        function clearAllData() {
+            localStorage.removeItem('salaryPlan');
+            document.getElementById('income').value = '';
+            calculate();
+            showToast('🗑️ Data cleared!', 'bg-red-600');
+        }
+
+        function resetApp() {
+            document.getElementById('income').value = '';
+            calculate();
+            showToast('🔄 App reset.', 'bg-gray-600');
+        }
+
+        function sharePlan() {
+            const income = document.getElementById('income').value;
+            const text = `Mere Smart Salary Plan ka budget: Income ₹${income}. Check it out!`;
+            navigator.clipboard.writeText(text);
+            showToast('📤 Shared text copied to clipboard!', 'bg-purple-600');
+        }
+    </script>
+</body>
+</html>
